@@ -1,7 +1,7 @@
 const axios = require('axios');
 const cheerio = require('cheerio');
 
-const CIFRACLUB_URL = "https://www.cifraclub.com.br/";
+const CIFRACLUB_URL = "https://www.cifraclub.com/";
 
 class CifraClub {
     constructor() {
@@ -80,6 +80,7 @@ class CifraClub {
         try {
             let cifraContent = $('div.cifra_cnt');
             if (!cifraContent.length) cifraContent = $('pre.js-tab-content');
+            if (!cifraContent.length) cifraContent = $('pre').first();
 
             if (cifraContent.length) {
                 let preTag = cifraContent.find('pre');

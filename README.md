@@ -27,7 +27,7 @@ https://cifraclub-api.vercel.app/api/cifra?artist=coldplay&song=the-scientist
 
 ## Como rodar o projeto localmente
 
-Para executar o projeto na sua máquina local, certifique-se que você tem o Node.js instalado. Em seguida, clone o repositório e instale as dependências:
+Para executar o projeto na sua máquina local, certifique-se que você tem o Node.js 26 instalado. Em seguida, clone o repositório e instale as dependências:
 
 ```console
 git clone https://github.com/seu-usuario/cifraclub-api.git
@@ -42,6 +42,12 @@ npm start
 ```
 
 O servidor local estará disponível em [localhost:3000](http://localhost:3000). A API incluí um servidor HTTP simples (`server.js`) que direciona as requisições para a mesma função serverless utilizada na Vercel.
+
+Para rodar os testes automatizados:
+
+```console
+npm test
+```
 
 Alternativamente, se você tiver o Vercel CLI instalado:
 

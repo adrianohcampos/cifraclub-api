@@ -10,7 +10,6 @@ class CifraClub {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
                 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
                 'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
-                'Accept-Encoding': 'gzip, deflate, br',
                 'Referer': 'https://www.google.com/',
                 'Upgrade-Insecure-Requests': '1',
                 'Sec-Fetch-Dest': 'document',
@@ -21,6 +20,8 @@ class CifraClub {
                 'sec-ch-ua-mobile': '?0',
                 'sec-ch-ua-platform': '"Windows"'
             },
+            // Accept-Encoding fica a cargo do axios, que sabe descompactar o que anuncia.
+            responseType: 'text',
             timeout: 10000 // 10 segundos
         });
     }
@@ -29,23 +30,21 @@ class CifraClub {
         const result = {
             artist: artist,
             name: song,
-            cifraclub_url: `${CIFRACLUB_URL}${artist}/${song}`,
+            cifraclub_url: `${CIFRACLUB_URL}${artist}/${song}/`,
             error: null
         };
 
         try {
             const response = await this.session.get(result.cifraclub_url, {
-                maxRedirects: 5,
-                validateStatus: function (status) {
-                    return status >= 200 && status < 400; // Aceita 3xx como válido
-                }
+                maxRedirects: 5
             });
-            
-            // Se a URL final for diferente da requisitada, atualizar
-            if (response.request.res.responseUrl !== result.cifraclub_url) {
-                result.cifraclub_url = response.request.res.responseUrl;
+
+            // Se houve redirecionamento, usar a URL final
+            const finalUrl = response.request?.res?.responseUrl;
+            if (finalUrl && finalUrl !== result.cifraclub_url) {
+                result.cifraclub_url = finalUrl;
             }
-            
+
             const $ = cheerio.load(response.data);
 
             this.getDetails(result, $);
@@ -60,16 +59,16 @@ class CifraClub {
 
     getDetails(result, $) {
         try {
-            const titleElem = $('h1.t1').text().trim();
+            const titleElem = $('h1.t1').first().text().trim();
             if (titleElem) result.name = titleElem;
 
-            const artistElem = $('h2.t3').text().trim();
+            const artistElem = $('h2.t3').first().text().trim();
             if (artistElem) result.artist = artistElem;
 
             const playerPlaceholder = $('div.player-placeholder img').attr('src');
             if (playerPlaceholder && playerPlaceholder.includes('/vi/')) {
                 const cod = playerPlaceholder.split('/vi/')[1].split('/')[0];
-                result.youtube_url = `https://www.youtube.com/watch?v=${cod}`;
+                if (cod) result.youtube_url = `https://www.youtube.com/watch?v=${cod}`;
             }
         } catch (e) {
             if (!result.error) result.error = `Erro ao obter detalhes: ${e.message}`;
@@ -86,9 +85,9 @@ class CifraClub {
                 let preTag = cifraContent.find('pre');
                 if (!preTag.length) preTag = cifraContent;
 
-                const cifraText = preTag.text().trim();
+                const cifraText = preTag.first().text().trim();
                 if (cifraText) {
-                    result.cifra = cifraText.split('\n').filter(line => line.trim());
+                    result.cifra = cifraText.split(/\r?\n/).filter(line => line.trim());
                 } else {
                     result.error = "Cifra não encontrada";
                 }
@@ -105,27 +104,36 @@ const cifraClub = new CifraClub();
 
 function sanitizeInput(input) {
     if (typeof input !== 'string') return '';
-    
+
     // Remover acentos
-    const withoutAccents = input.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    
+    const withoutAccents = input.normalize('NFD').replace(/[̀-ͯ]/g, '');
+
     return withoutAccents
         .toLowerCase()
         .replace(/[^a-z0-9-]/g, '-')
         .replace(/-+/g, '-')
-        .replace(/^-|-$/g, '') // Remove hífens no início/fim
-        .trim();
+        .replace(/^-|-$/g, ''); // Remove hífens no início/fim
 }
 
 // Função exportada para Vercel
-module.exports = async (req, res) => {
+async function handler(req, res) {
     // Suporte a CORS básico
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+
+    if (req.method === 'OPTIONS') {
+        res.statusCode = 204;
+        return res.end();
+    }
+
+    if (req.method && req.method !== 'GET') {
+        res.setHeader('Allow', 'GET, OPTIONS');
+        return res.status(405).json({ error: "Método não permitido. Use GET." });
+    }
 
     // Rate limiting básico (não usa express-rate-limit, pois é serverless)
     // Para um controle mais robusto, use um serviço externo ou banco de dados
-    const { artist, song } = req.query;
+    const { artist, song } = req.query || {};
 
     if (!artist || !song) {
         return res.status(400).json({
@@ -144,22 +152,27 @@ module.exports = async (req, res) => {
 
     try {
         const result = await cifraClub.cifra(sanitizedArtist, sanitizedSong);
-        
+
         if (!result.error) {
             // Remover propriedades null ou undefined
-            Object.keys(result).forEach(key => 
+            Object.keys(result).forEach(key =>
                 (result[key] === null || result[key] === undefined) && delete result[key]
             );
-            
+
             // Adicionar metadados úteis
             result.timestamp = new Date().toISOString();
             result.source = "CifraClub API";
         }
-        
+
         res.status(200).json(result);
     } catch (e) {
         res.status(500).json({
             error: `Erro interno no servidor: ${e.message}`
         });
     }
-};
+}
+
+module.exports = handler;
+module.exports.CifraClub = CifraClub;
+module.exports.cifraClub = cifraClub;
+module.exports.sanitizeInput = sanitizeInput;

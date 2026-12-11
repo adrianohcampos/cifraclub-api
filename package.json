@@ -1,16 +1,17 @@
 {
-    "name": "cifraclub-api",
-    "version": "1.0.0",
-    "main": "api/cifra.js",
-    "scripts": {
-      "start": "node server.js",
-      "dev": "node server.js"
-    },
-    "dependencies": {
-      "axios": "^1.6.0",
-      "cheerio": "^1.0.0-rc.12"
-    },
-    "engines": {
-      "node": "18.x"
-    }
+  "name": "cifraclub-api",
+  "version": "1.1.0",
+  "main": "api/cifra.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "axios": "^1.22.0",
+    "cheerio": "^1.2.0"
+  },
+  "engines": {
+    "node": "26.x"
   }
+}
